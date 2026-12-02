@@ -5,6 +5,7 @@ import {
   storage, ref, uploadBytes, getDownloadURL, deleteObject
 } from "./firebase-init.js";
 import { renderDeepMetric } from "./deep-metric.js";
+import { renderVacationChecklist } from "./vacation-checklist.js";
 
 /* ===================== 섹션(메뉴) 정의 =====================
    collectionName : Firestore 컬렉션 이름
@@ -922,6 +923,9 @@ function folderToSection(folder) {
   if (folder.template === "teamDiagnosis") {
     return { ...base, isTeamDiagnosis: true, desc: folder.desc || "지점별 팀 발달 단계와 건강도, 회사 성장 단계(그라이너), 원장 7대 업무 숙련도(=위임 수준)를 월별로 진단합니다." };
   }
+  if (folder.template === "vacationChecklist") {
+    return { ...base, isVacationChecklist: true, desc: folder.desc || "교실장·코칭매니저 방학관리 체크리스트를 지점별로 체크하고, 시기별 진행률과 메모를 관리합니다." };
+  }
   if (folder.template === "taskTracking") {
     return { ...base, isTaskTracking: true, desc: folder.desc || "팀장이 각 지점 원장님에게 동일하게 내린 업무 지시를 지점별로 체크하고, 완료율·마감기한을 관리합니다." };
   }
@@ -1136,6 +1140,11 @@ async function renderSection(key) {
   if (section.isTaskTracking) { renderTaskTracking(section); return; }
   if (section.isRoutineChecklist) { renderRoutineChecklist(section); return; }
   if (section.isTeamDiagnosis) { renderTeamDiagnosis(section); return; }
+  if (section.isVacationChecklist) {
+    renderVacationChecklist(main, { state, db, doc, setDoc, section, COLOR_HEX, fetchDocs, escapeHtml, showToast,
+      branches: taskTrackingBranches() });
+    return;
+  }
   if (section.isMeetingGrid) { renderMeetingGrid(section); return; }
   if (section.isMemberLog) { renderMemberMeetingLog(section); return; }
   if (section.cardView) { renderFolderGrid(section); return; }
@@ -5950,12 +5959,13 @@ function openMenuEditModal(item) {
         ${permissionHtml}
         ${item.isCustom ? `<div class="field"><label>양식 종류</label>
           <select id="menuEditTemplate">
-            <option value="standard" ${item.template !== "okr" && item.template !== "metricAnalysis" && item.template !== "taskTracking" && item.template !== "routineChecklist" && item.template !== "teamDiagnosis" ? "selected" : ""}>일반 (제목 + 내용 + 이미지)</option>
+            <option value="standard" ${item.template !== "okr" && item.template !== "metricAnalysis" && item.template !== "taskTracking" && item.template !== "routineChecklist" && item.template !== "teamDiagnosis" && item.template !== "vacationChecklist" ? "selected" : ""}>일반 (제목 + 내용 + 이미지)</option>
             <option value="okr" ${item.template === "okr" ? "selected" : ""}>OKR (시즌 · Objective · KR · KT)</option>
             <option value="metricAnalysis" ${item.template === "metricAnalysis" ? "selected" : ""}>지표 분석 (연결된 구글 시트에서 두 시점 비교)</option>
             <option value="taskTracking" ${item.template === "taskTracking" ? "selected" : ""}>업무 트레킹 (지점별 지시 체크리스트 · 완료율 · 마감기한)</option>
             <option value="routineChecklist" ${item.template === "routineChecklist" ? "selected" : ""}>팀장 업무 체크리스트 (일간~연간 주기별 칸반 · 완료율)</option>
             <option value="teamDiagnosis" ${item.template === "teamDiagnosis" ? "selected" : ""}>원장 팀 진단 (팀 단계 · 지점 건강도 · 원장 7대 업무 위임 수준)</option>
+            <option value="vacationChecklist" ${item.template === "vacationChecklist" ? "selected" : ""}>방학관리 체크리스트 (교실장 · 코칭매니저 시기별 체크 · 지점별 진행률)</option>
           </select>
           <p style="font-size:11px;color:var(--text-muted);margin-top:4px;">이미 등록된 게시물이 있는 상태에서 종류를 바꾸면 예전 글이 새 양식으로 안 보일 수 있어요.</p>
         </div>` : ""}
@@ -6047,6 +6057,7 @@ async function renderAdmin() {
             <option value="taskTracking">업무 트레킹 (지점별 지시 체크리스트 · 완료율 · 마감기한)</option>
             <option value="routineChecklist">팀장 업무 체크리스트 (일간~연간 주기별 칸반 · 완료율)</option>
             <option value="teamDiagnosis">원장 팀 진단 (팀 단계 · 지점 건강도 · 원장 7대 업무 위임 수준)</option>
+            <option value="vacationChecklist">방학관리 체크리스트 (교실장 · 코칭매니저 시기별 체크 · 지점별 진행률)</option>
           </select>
         </div>
         <button class="btn" type="submit" style="grid-column: span 2;">폴더 만들기</button>
