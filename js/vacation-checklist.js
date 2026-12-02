@@ -737,6 +737,11 @@ function vacStyle() {
 .vac-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
 .vac-tools input[type=search]{flex:1 1 220px;border:1.5px solid var(--border);border-radius:8px;padding:8px 12px;font:inherit;font-size:13.5px}
 .vac-note{font-size:12px;color:var(--text-muted);margin:-8px 0 14px}
+.vac-panel{margin-top:22px}
+.vac-ph{display:grid;grid-template-columns:auto auto 1fr;gap:12px;align-items:center;padding:10px 0 10px;border-top:3px solid var(--blue-deep);margin-bottom:10px}
+.vac-panel+.vac-panel .vac-ph{border-top-color:var(--magenta-bright)}
+.vac-ph h2{margin:0;font-size:19px}.vac-ph span{font-size:13px;font-weight:700;color:var(--text-muted)}
+.vac-ph i{display:block;height:8px;border-radius:9px;background:#E6EFE0;overflow:hidden}.vac-ph i s{display:block;height:100%;background:var(--blue-bright)}
 `;
   document.head.appendChild(s);
 }
@@ -755,7 +760,7 @@ export async function renderVacationChecklist(main, deps) {
   // 원장님은 자기 지점부터, 팀장·뷰어는 첫 지점부터
   const v = vacView[section.key] || (vacView[section.key] = {
     branchId: (!isLeader && !isViewer && branches.some(b => b.id === myBranchId)) ? myBranchId : (branches[0]?.id || ""),
-    role: "room", grp: 0, q: "", todo: false, season: ""
+    grp: { room: 0, coach: 0 }, q: "", todo: false, season: ""
   });
 
   main.innerHTML = `<div class="page-header">
@@ -835,18 +840,13 @@ export async function renderVacationChecklist(main, deps) {
     if (patch.notes) cur.notes = { ...(cur.notes || {}), ...patch.notes };
   }
 
-  function draw() {
-    const wrap = document.getElementById("vacWrap");
-    if (!branches.length) { wrap.innerHTML = `<div class="empty-state">표시할 지점이 없습니다.</div>`; return; }
-    const r = v.role, bid = v.branchId, editable = canEditBranch(bid);
-    const G = groupsOf(r); if (v.grp >= G.length) v.grp = 0;
-    const d = doneN(bid, r), t = totN(r);
-    const bName = branches.find(b => b.id === bid)?.name || "";
+  function panel(r, bid, editable, ql) {
+    const G = groupsOf(r); if (!(v.grp[r] < G.length)) v.grp[r] = 0;
     const c = checksOf(bid, r), nt = (recs[keyOf(bid, r)] || {}).notes || {};
-    const ql = v.q.trim();
-
+    const rName = VAC_ROLES.find(x => x[0] === r)[1];
+    const d = doneN(bid, r), t = totN(r);
     let list = "";
-    const pis = ql ? VAC_DATA[r].map((_, i) => i) : G[v.grp].ps;
+    const pis = ql ? VAC_DATA[r].map((_, i) => i) : G[v.grp[r]].ps;
     for (const pi of pis) {
       const p = VAC_DATA[r][pi]; let body = "", cnt = 0, dn = 0;
       p.sections.forEach((s, si) => {
@@ -855,7 +855,7 @@ export async function renderVacationChecklist(main, deps) {
           const id = `${pi}-${si}-${ii}`, on = c[id]; cnt++; if (on) dn++;
           if (ql && !tx.includes(ql) && !s.title.includes(ql) && !p.topic.includes(ql)) return;
           if (v.todo && on) return;
-          li += `<li class="${on ? "on" : ""} ${editable ? "" : "ro"}"><label><input type="checkbox" data-vac="${id}" ${on ? "checked" : ""} ${editable ? "" : "disabled"}><span><span class="tx">${esc(tx)}</span>${on ? `<span class="vac-who">✓ ${esc(on.by)} · ${md(on.t)}</span>` : ""}</span></label></li>`;
+          li += `<li class="${on ? "on" : ""} ${editable ? "" : "ro"}"><label><input type="checkbox" data-vac="${id}" data-vacr="${r}" ${on ? "checked" : ""} ${editable ? "" : "disabled"}><span><span class="tx">${esc(tx)}</span>${on ? `<span class="vac-who">✓ ${esc(on.by)} · ${md(on.t)}</span>` : ""}</span></label></li>`;
         });
         if (li) body += (s.title ? `<h5>${esc(s.title)}</h5>` : "") + `<ul>${li}</ul>`;
       });
@@ -863,44 +863,62 @@ export async function renderVacationChecklist(main, deps) {
       list += `<div class="vac-card"><div class="vac-ch"><h3>${esc(p.topic)}${ql ? ` <small style="font-size:12px;color:var(--text-muted);font-weight:600;">· ${esc(p.when)}</small>` : ""}</h3>
         <span class="${dn === cnt ? "done" : ""}">${dn === cnt ? "완료 · " : ""}${dn}/${cnt}</span></div>
         ${body || `<p class="vac-note" style="margin:10px 0 0;">모두 완료했습니다.</p>`}
-        ${editable ? `<textarea data-vacnote="${pi}" placeholder="${esc(p.topic)} 메모 — 지점 상황, 다음 할 일 (입력 칸을 벗어나면 저장)">${esc(nt[pi] || "")}</textarea>`
+        ${editable ? `<textarea data-vacnote="${pi}" data-vacr="${r}" placeholder="${esc(p.topic)} 메모 — 지점 상황, 다음 할 일 (입력 칸을 벗어나면 저장)">${esc(nt[pi] || "")}</textarea>`
                    : (nt[pi] ? `<p style="margin:10px 0 0;font-size:13px;white-space:pre-wrap;background:#FBFEFA;border-radius:8px;padding:8px 10px;">${esc(nt[pi])}</p>` : "")}
       </div>`;
     }
+    return `<section class="vac-panel">
+      <div class="vac-ph"><h2>${rName}</h2><span>${pct(d, t)}% · ${d}/${t}</span><i><s style="width:${pct(d, t)}%"></s></i></div>
+      ${ql ? "" : `<div class="vac-tabs">${G.map((g, gi) => { const f = i => g.ps.includes(i.pi); return `<button class="vac-tab ${gi === v.grp[r] ? "on" : ""}" data-vacgrp="${gi}" data-vacr="${r}">${esc(g.when)}<small>${doneN(bid, r, f)}/${totN(r, f)}</small></button>`; }).join("")}</div>`}
+      ${list || `<div class="empty-state">조건에 맞는 항목이 없습니다.</div>`}
+    </section>`;
+  }
+
+  function draw() {
+    const wrap = document.getElementById("vacWrap");
+    if (!branches.length) { wrap.innerHTML = `<div class="empty-state">표시할 지점이 없습니다.</div>`; return; }
+    const bid = v.branchId, editable = canEditBranch(bid);
+    const bName = branches.find(b => b.id === bid)?.name || "";
+    const ql = v.q.trim();
+    const d = doneN(bid, "room") + doneN(bid, "coach"), t = totN("room") + totN("coach");
 
     wrap.innerHTML = `
       <div class="stat-grid">
-        <div class="stat-card"><div class="label">${esc(bName)} · ${r === "room" ? "교실장" : "코칭매니저"} 진행률</div><div class="value">${pct(d, t)}%</div></div>
+        <div class="stat-card"><div class="label">${esc(bName)} 진행률 (교실장 + 코칭매니저)</div><div class="value">${pct(d, t)}%</div></div>
         <div class="stat-card"><div class="label">완료 항목</div><div class="value">${d} / ${t}</div></div>
-        <div class="stat-card"><div class="label">4개 지점 전체 평균</div><div class="value">${pct(branches.reduce((s, b) => s + doneN(b.id, "room") + doneN(b.id, "coach"), 0), branches.length * (totN("room") + totN("coach")))}%</div></div>
+        <div class="stat-card"><div class="label">4개 지점 전체 평균</div><div class="value">${pct(branches.reduce((s, b) => s + doneN(b.id, "room") + doneN(b.id, "coach"), 0), branches.length * t)}%</div></div>
       </div>
       <div class="vac-board">${branches.map(b => `<button class="vac-br ${b.id === bid ? "on" : ""}" data-vacbr="${esc(b.id)}"><h4>${esc(b.name)}</h4>${VAC_ROLES.map(([rk, rn]) => { const pp = pct(doneN(b.id, rk), totN(rk)); return `<div class="vac-row"><span>${rn}</span><i><s style="width:${pp}%"></s></i><em>${pp}%</em></div>`; }).join("")}</button>`).join("")}</div>
-      <div class="vac-bar">
-        <div class="vac-seg">${branches.map(b => `<button class="${b.id === bid ? "on" : ""}" data-vacbr="${esc(b.id)}">${esc(b.name)}</button>`).join("")}</div>
-        <div class="vac-seg">${VAC_ROLES.map(([rk, rn]) => `<button class="${rk === r ? "on" : ""}" data-vacrole="${rk}">${rn}</button>`).join("")}</div>
-      </div>
-      ${editable ? "" : `<p class="vac-note">${isViewer ? "보기 전용 계정입니다." : (isLeader ? "" : (writableAll ? "다른 지점은 볼 수만 있습니다. 체크는 자기 지점만 할 수 있어요." : "이 폴더는 팀장만 체크할 수 있습니다. (폴더 작성 권한을 '전원 작성 가능'으로 바꾸면 원장님도 체크할 수 있어요)"))}</p>`}
-      <div class="vac-tabs">${G.map((g, gi) => { const f = i => g.ps.includes(i.pi); return `<button class="vac-tab ${gi === v.grp && !ql ? "on" : ""}" data-vacgrp="${gi}">${esc(g.when)}<small>${doneN(bid, r, f)}/${totN(r, f)}</small></button>`; }).join("")}</div>
-      <div class="vac-tools"><input type="search" id="vacQ" placeholder="체크리스트 검색 (예: 단원관리표, 학부모)" value="${esc(v.q)}">
+      ${editable ? "" : `<p class="vac-note" style="margin-top:0;">${isViewer ? "보기 전용 계정입니다." : (isLeader ? "" : (writableAll ? "다른 지점은 볼 수만 있습니다. 체크는 자기 지점만 할 수 있어요." : "이 폴더는 팀장만 체크할 수 있습니다. (폴더 작성 권한을 '전원 작성 가능'으로 바꾸면 원장님도 체크할 수 있어요)"))}</p>`}
+      <div class="vac-tools"><input type="search" id="vacQ" placeholder="${esc(bName)} 체크리스트 검색 (예: 단원관리표, 학부모)" value="${esc(v.q)}">
         <label style="display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;"><input type="checkbox" id="vacTodo" ${v.todo ? "checked" : ""}> 미완료만 보기</label></div>
-      <div id="vacList">${list || `<div class="empty-state">조건에 맞는 항목이 없습니다.</div>`}</div>`;
+      ${VAC_ROLES.map(([r]) => panel(r, bid, editable, ql)).join("")}`;
 
     wrap.querySelectorAll("[data-vacbr]").forEach(el => el.onclick = () => { v.branchId = el.dataset.vacbr; draw(); });
-    wrap.querySelectorAll("[data-vacrole]").forEach(el => el.onclick = () => { v.role = el.dataset.vacrole; v.grp = 0; draw(); });
-    wrap.querySelectorAll("[data-vacgrp]").forEach(el => el.onclick = () => { v.grp = Number(el.dataset.vacgrp); v.q = ""; draw(); });
+    wrap.querySelectorAll("[data-vacgrp]").forEach(el => el.onclick = () => {
+      v.grp[el.dataset.vacr] = Number(el.dataset.vacgrp);
+      const y = el.closest(".vac-panel").getBoundingClientRect().top;
+      draw();
+      const r = el.dataset.vacr, idx = VAC_ROLES.findIndex(x => x[0] === r);
+      const pn = wrap.querySelectorAll(".vac-panel")[idx];
+      if (pn) window.scrollBy(0, pn.getBoundingClientRect().top - y);
+    });
     const qEl = document.getElementById("vacQ");
     qEl.oninput = () => { v.q = qEl.value; const pos = qEl.selectionStart; draw(); const n = document.getElementById("vacQ"); n.focus(); n.setSelectionRange(pos, pos); };
     document.getElementById("vacTodo").onchange = e => { v.todo = e.target.checked; draw(); };
     wrap.querySelectorAll("[data-vac]").forEach(chk => chk.onchange = async () => {
-      const id = chk.dataset.vac, val = chk.checked;
+      const id = chk.dataset.vac, r = chk.dataset.vacr, val = chk.checked;
       chk.disabled = true;
+      const pn = chk.closest(".vac-panel"), y = chk.getBoundingClientRect().top;
       try {
         await save(bid, r, { checks: { [id]: val ? { by: state.profile.name || "", t: Date.now() } : null } });
         draw();
+        const again = wrap.querySelector(`[data-vac="${id}"][data-vacr="${r}"]`);
+        if (again) window.scrollBy(0, again.getBoundingClientRect().top - y);
       } catch (err) { chk.checked = !val; chk.disabled = false; alert("저장 중 오류가 발생했습니다: " + err.message); }
     });
     wrap.querySelectorAll("[data-vacnote]").forEach(ta => ta.onblur = async () => {
-      const pi = ta.dataset.vacnote, val = ta.value.slice(0, 2000);
+      const pi = ta.dataset.vacnote, r = ta.dataset.vacr, val = ta.value.slice(0, 2000);
       const prev = ((recs[keyOf(bid, r)] || {}).notes || {})[pi] || "";
       if (val === prev) return;
       try { await save(bid, r, { notes: { [pi]: val } }); showToast("메모를 저장했습니다."); }
