@@ -78,6 +78,10 @@ function injectStyle() {
   .fm-g2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
   .fm-g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 12px}
   @media(max-width:640px){.fm-g2,.fm-g3{grid-template-columns:1fr}}
+  /* 라벨이 입력칸 옆으로 흘러들어가지 않게 (기존 앱은 .field label에만 이 규칙이 있어서, 이 화면 전용으로 따로 둡니다) */
+  #fmBody label{display:block;font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:6px;}
+  #fmBody input,#fmBody select,#fmBody textarea{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid var(--border);border-radius:8px;margin-top:0;}
+  #fmBody textarea{min-height:56px;resize:vertical;}
   .fm-lights{display:flex;gap:6px;flex-wrap:wrap}
   .fm-lights button{min-height:36px;padding:0 12px;border-radius:99px;border:1px solid var(--border);background:#fff;cursor:pointer;display:flex;gap:6px;align-items:center;font-size:12.5px;font:inherit;}
   .fm-dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
@@ -90,7 +94,7 @@ function injectStyle() {
   .fm-slh{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
   .fm-slh h3{font-size:14.5px;display:flex;gap:8px;align-items:center;margin:0;}
   .fm-slr{display:grid;grid-template-columns:1.4fr .8fr 1.2fr 80px 34px;gap:6px;margin-top:6px;align-items:center}
-  .fm-slr input{font:inherit;font-size:12.5px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;}
+  #fmBody .fm-slr input{font:inherit;font-size:12.5px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;width:100%;}
   .fm-slr .fm-bd{font-size:11.5px;white-space:nowrap;text-align:center;padding:3px 6px;border-radius:99px;background:#F4FAEF;color:var(--text-muted)}
   .fm-slr .fm-bd.hot{background:var(--brick,#c8371e);color:#fff}
   .fm-slr .fm-bd.nw{color:var(--green-deep,#2f9e5b)}
