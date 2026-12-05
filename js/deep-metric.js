@@ -7,7 +7,7 @@
    권한: 팀장·뷰어는 4개 지점 전부, 원장님은 자기 지점 문서만 읽기 (firestore.rules)
 ================================================================ */
 
-const BRANCH_ORDER = ["돈암", "행당", "별내", "다산"];
+export const BRANCH_ORDER = ["돈암", "행당", "별내", "다산"];
 // 낮을수록 좋은 지표
 const LOWER_BETTER = new Set(["전체종료", "초기종료", "이탈율", "초기이탈율", "누적이탈율", "누적초기이탈율", "이탈율(개별)", "churn", "end", "refOut", "counsel"]);
 // 좋고 나쁨을 가르지 않는 지표 (값만 비교, 색 없음)
@@ -75,8 +75,8 @@ function judge(d, m, tol = 0) {
 const toneColor = { good: "var(--green-deep)", bad: "var(--danger)", flat: "var(--text-muted)" };
 const toneBg = { good: "#E6F4D9", bad: "#FBE3EC", flat: "#F4F6F2" };
 const ymLabel = ym => `${ym.slice(2, 4)}.${Number(ym.slice(5))}월`;
-const ymAdd = (ym, n) => { const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)) - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
-const shortBranch = n => String(n || "").replace(/점$/, "").replace(/^에듀플렉스\s*/, "").trim();
+export const ymAdd = (ym, n) => { const d = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5)) - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+export const shortBranch = n => String(n || "").replace(/점$/, "").replace(/^에듀플렉스\s*/, "").trim();
 const pad2 = n => String(n).padStart(2, "0");
 // 인사평가 반기: 상반기 = 전년 12월~해당년 5월, 하반기 = 해당년 6월~11월
 function halfYearOf(ym) {
@@ -127,7 +127,7 @@ export function buildModel(payload) {
   return { B, M };
 }
 
-function kv(model, br, metric, y, mo) {
+export function kv(model, br, metric, y, mo) {
   const v = model.B[br]?.[metric]?.[y]?.[mo];
   return v === undefined ? null : v;
 }
@@ -554,7 +554,7 @@ export async function renderDeepMetric(main, ctx) {
 }
 
 /* ---------- 데이터 로드 (Firestore metricData/{지점}) ---------- */
-async function loadPayload(ctx) {
+export async function loadPayload(ctx) {
   const scopes = ctx.canViewAll ? BRANCH_ORDER : [shortBranch(ctx.state.profile.branchName)];
   const snaps = await Promise.all(scopes.map(b => ctx.getDoc(ctx.doc(ctx.db, "metricData", b)).catch(() => null)));
   const merged = { branch: { header: null, rows: [] }, member: { header: null, rows: [] }, updatedAt: null };

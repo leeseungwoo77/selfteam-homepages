@@ -124,6 +124,23 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // 월간 지표·포커싱 미팅 - 문서 id = `${지점명}_${YYYY-MM}`.
+    // focusingMeeting(해석·포커싱·팀장코멘트)은 팀장·뷰어 전체, 해당 지점 팀원은 자기 지점만 열람/작성.
+    // focusingMeetingNames(학생 명단, 이름 포함)는 뷰어는 아예 못 보고 팀장+해당 지점 팀원만 열람/작성합니다.
+    // ("팀장 코멘트" 칸은 팀원도 문서 자체는 쓸 수 있지만, 그 칸을 막는 건 화면(UI)에서만 — 나만의 업무와 같은 방식입니다)
+    match /focusingMeeting/{id} {
+      allow read: if isSignedIn() && (canViewAll() || myProfile().branchName == resource.data.branchName || myProfile().branchName == resource.data.branchName + '점');
+      allow create: if isSignedIn() && (isLeader() || myProfile().branchName == request.resource.data.branchName || myProfile().branchName == request.resource.data.branchName + '점');
+      allow update: if isSignedIn() && (isLeader() || myProfile().branchName == resource.data.branchName || myProfile().branchName == resource.data.branchName + '점');
+      allow delete: if isLeader();
+    }
+    match /focusingMeetingNames/{id} {
+      allow read: if isSignedIn() && (isLeader() || myProfile().branchName == resource.data.branchName || myProfile().branchName == resource.data.branchName + '점');
+      allow create: if isSignedIn() && (isLeader() || myProfile().branchName == request.resource.data.branchName || myProfile().branchName == request.resource.data.branchName + '점');
+      allow update: if isSignedIn() && (isLeader() || myProfile().branchName == resource.data.branchName || myProfile().branchName == resource.data.branchName + '점');
+      allow delete: if isLeader();
+    }
+
     // 지점 인적 구성 - 팀장만 수정, 로그인한 누구나 조회
     match /rosterEntries/{id} { allow read: if isSignedIn(); allow write: if isLeader(); }
 
