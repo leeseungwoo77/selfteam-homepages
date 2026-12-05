@@ -538,8 +538,8 @@ export async function renderFocusingMeeting(main, ctx) {
             <button type="button" id="fmVForm" aria-pressed="true" style="border:0;background:var(--blue-deep,#1B5A96);color:#fff;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer;">원장 작성</button>
             ${canViewAll ? `<button type="button" id="fmVTeam" aria-pressed="false" style="border:0;background:transparent;padding:8px 14px;font:inherit;font-size:13px;cursor:pointer;">팀장 모아보기</button>` : ""}
           </div>
-          ${branches.length > 1 ? `<select id="fmBranch">${branches.map(b => `<option ${b === ui.branch ? "selected" : ""}>${esc(b)}</option>`).join("")}</select>` : `<strong>${esc(ui.branch)}점</strong>`}
-          <select id="fmMonth">${MONTHS.map(m => `<option value="${m}" ${m === ui.month ? "selected" : ""}>${mLabel(m)} 미팅</option>`).join("")}</select>
+          ${branches.length > 1 ? `<select id="fmBranch" style="width:auto;flex:0 1 auto;">${branches.map(b => `<option ${b === ui.branch ? "selected" : ""}>${esc(b)}</option>`).join("")}</select>` : `<strong>${esc(ui.branch)}점</strong>`}
+          <select id="fmMonth" style="width:auto;flex:0 1 auto;">${MONTHS.map(m => `<option value="${m}" ${m === ui.month ? "selected" : ""}>${mLabel(m)} 미팅</option>`).join("")}</select>
         </div>
       </div>
       <div id="fmFormView">
