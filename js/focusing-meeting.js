@@ -37,6 +37,7 @@ const fmtD = (d, m) => { if (d == null || Number.isNaN(d)) return "—"; const s
 const tone = (d, m) => (d == null || Math.abs(d) < (FK[m]?.pct ? 0.005 : 0.5)) ? "eq" : ((d > 0) !== !!FK[m]?.low ? "dn" : "up");
 const toneColor = { up: "var(--green-deep, #2f9e5b)", dn: "var(--danger, #d23b2a)", eq: "var(--text-muted)" };
 const nowYm = () => new Date().toISOString().slice(0, 7);
+const metricLabel = p => p.metric === ETC_METRIC ? (p.customMetric || "기타") : (FK[p.metric]?.l || p.metric);
 
 function monthRange() {
   const n = nowYm();
@@ -45,7 +46,8 @@ function monthRange() {
   return out;
 }
 
-function blankPlan() { return { title: "", metric: "", target: "", a: ["", "", ""], owner: "" }; }
+const ETC_METRIC = "__etc__";
+function blankPlan() { return { title: "", metric: "", target: "", a: ["", "", ""], owner: "", customMetric: "" }; }
 function blankMain() { return { pick: "", why: "", member: "", reflect: [], prog: [], next: [], lead: {}, snap: null, snapAt: "" }; }
 function blankNames() { return { sl: [], imp: [] }; }
 
@@ -368,7 +370,7 @@ export async function renderFocusingMeeting(main, ctx) {
 
     document.getElementById("reflectList").innerHTML = src2.length ? src2.map((p, i) => {
       const x = draft.main.reflect[i] || {};
-      return `<div class="fm-card"><h3>${esc(p.title)} <span class="fm-tag">${esc(FK[p.metric]?.l || p.metric)}</span></h3>
+      return `<div class="fm-card"><h3>${esc(p.title)} <span class="fm-tag">${esc(metricLabel(p))}</span></h3>
         ${measBox(p, ymAdd(ui.month, -1), `${mShort(ymAdd(ui.month, -1))} 실제`)}
         <label style="font-size:12.5px;font-weight:700;display:block;margin:8px 0 4px;">신호등</label>${lightBtns("reflect|" + i, x.light)}
         <div class="fm-g3" style="margin-top:8px;">
@@ -383,7 +385,7 @@ export async function renderFocusingMeeting(main, ctx) {
       const wk = (w, t) => `<div class="fm-wk"><b>${t}</b><div style="margin-top:6px">${lightBtns("prog|" + i + "|" + w, x[w].light)}</div>
         <label style="font-size:11.5px;">${w === "w2" ? "진행 상황 · 막힌 지점" : "막힌 지점 · 수정 사항"}</label>
         <textarea data-r="prog" data-i="${i}" data-w="${w}" data-k="note" maxlength="140" ${canEdit() ? "" : "disabled"}>${esc(x[w].note)}</textarea></div>`;
-      return `<div class="fm-card"><h3>${esc(p.title)} <span class="fm-tag">${esc(FK[p.metric]?.l || p.metric)}</span></h3>
+      return `<div class="fm-card"><h3>${esc(p.title)} <span class="fm-tag">${esc(metricLabel(p))}</span></h3>
         <p style="font-size:12px;color:var(--text-muted);margin:2px 0 0;">담당 ${esc(p.owner)} · 실행: ${p.a.filter(Boolean).map(esc).join(" / ")}</p>
         ${measBox(p, ui.month, `${mShort(ui.month)} 현재`)}<div class="fm-weeks">${wk("w2", "2주차 오프라인")}${wk("w4", "4주차 온라인")}</div></div>`;
     }).join("") : `<div class="empty-state">${mLabel(ymAdd(ui.month, -1))} 미팅에서 세운 포커싱이 없습니다.</div>`;
@@ -395,10 +397,11 @@ export async function renderFocusingMeeting(main, ctx) {
       return `<div class="fm-card"><h3>포커싱 ${i + 1}${draft.main.next.length > 1 && canEdit() ? ` <button type="button" data-delplan="${i}" class="btn small secondary" style="min-height:30px;padding:0 10px;margin-left:auto;font-weight:500;">삭제</button>` : ""}</h3>
         <label style="font-size:12px;">포커싱</label><input data-r="next" data-i="${i}" data-k="title" value="${esc(p.title)}" maxlength="40" placeholder="한 문장으로" ${canEdit() ? "" : "disabled"}>
         <div class="fm-g3" style="margin-top:8px;">
-          <div><label style="font-size:12px;">움직일 지표 (필수)</label><select data-r="next" data-i="${i}" data-k="metric" ${canEdit() ? "" : "disabled"}><option value="">선택</option>${FOCUS_KPI.map(k => `<option value="${esc(k.m)}" ${p.metric === k.m ? "selected" : ""}>${esc(k.l)}</option>`).join("")}</select></div>
+          <div><label style="font-size:12px;">움직일 지표 (필수)</label><select data-r="next" data-i="${i}" data-k="metric" ${canEdit() ? "" : "disabled"}><option value="">선택</option>${FOCUS_KPI.map(k => `<option value="${esc(k.m)}" ${p.metric === k.m ? "selected" : ""}>${esc(k.l)}</option>`).join("")}<option value="${ETC_METRIC}" ${p.metric === ETC_METRIC ? "selected" : ""}>기타 (직접 입력)</option></select></div>
           <div><label style="font-size:12px;">목표값${FK[p.metric]?.pct ? " (%)" : ""}</label><input type="number" step="any" data-r="next" data-i="${i}" data-k="target" value="${esc(targetInput(p))}" placeholder="${cur != null ? "현재 " + fmt(cur, p.metric) : ""}" ${canEdit() ? "" : "disabled"}></div>
           <div><label style="font-size:12px;">담당</label><input data-r="next" data-i="${i}" data-k="owner" value="${esc(p.owner)}" maxlength="20" ${canEdit() ? "" : "disabled"}></div>
         </div>
+        ${p.metric === ETC_METRIC ? `<div style="margin-top:8px;"><label style="font-size:12px;">기타 지표명</label><input data-r="next" data-i="${i}" data-k="customMetric" value="${esc(p.customMetric)}" maxlength="20" placeholder="예: 체험 전환율" ${canEdit() ? "" : "disabled"}></div>` : ""}
         ${cur != null ? `<p style="font-size:11.5px;color:var(--text-muted);margin:6px 0 0;">${mShort(lastYm)} 현재 ${fmt(cur, p.metric)} · ${FK[p.metric].low ? "낮출수록 좋은 지표" : "높일수록 좋은 지표"}</p>` : ""}
         <label style="font-size:12px;display:block;margin-top:8px;">핵심 실행 3가지</label><div class="fm-g3">${[0, 1, 2].map(j => `<input data-r="next" data-i="${i}" data-a="${j}" value="${esc(p.a[j])}" maxlength="40" ${canEdit() ? "" : "disabled"}>`).join("")}</div>
       </div>`;
@@ -442,7 +445,7 @@ export async function renderFocusingMeeting(main, ctx) {
         if (t.dataset.a != null) { p.a[+t.dataset.a] = t.value; draft.dirty = true; return; }
         if (t.dataset.k === "target") { p.target = t.value === "" ? "" : (FK[p.metric]?.pct ? Number(t.value) / 100 : Number(t.value)); draft.dirty = true; return; }
         p[t.dataset.k] = t.value; draft.dirty = true;
-        if (t.dataset.k === "metric") { p.target = ""; render(); }
+        if (t.dataset.k === "metric") { p.target = ""; if (p.metric !== ETC_METRIC) p.customMetric = ""; render(); }
       };
     });
   }
@@ -454,8 +457,8 @@ export async function renderFocusingMeeting(main, ctx) {
   }
 
   async function save() {
-    const bad = (draft.main.next || []).some(p => p.title && (!p.metric || p.target === ""));
-    if (bad) { setToast("포커싱마다 지표와 목표값을 정해 주세요.", true); return; }
+    const bad = (draft.main.next || []).some(p => p.title && (!p.metric || (p.metric === ETC_METRIC && !String(p.customMetric || "").trim()) || p.target === ""));
+    if (bad) { setToast("포커싱마다 지표와 목표값을 정해 주세요. (기타 지표는 이름도 적어 주세요)", true); return; }
     const btn = document.getElementById("fmSaveBtn");
     btn.disabled = true; const prevLabel = btn.textContent; btn.textContent = "저장 중...";
     try {
