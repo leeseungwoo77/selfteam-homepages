@@ -6580,11 +6580,13 @@ async function tdLoad(section, round) {
 async function renderTeamDiagnosis(section) {
   const main = document.getElementById("mainContent");
   const view = tdViewState[section.key] || (tdViewState[section.key] = { round: tdThisMonth(), tab: "diag" });
-  if (!view.tab) view.tab = "diag";
+  // "원장 팀 진단" 탭(건강도·성장단계·원장숙련도 등 민감 정보)은 팀장·뷰어만 보고,
+  // 일반 지점(원장님) 계정은 항상 본인 지점의 BTS 체크판 탭으로만 들어가게 합니다.
+  if (!view.tab || (view.tab === "diag" && !canViewAllRole())) view.tab = canViewAllRole() ? "diag" : BTS_GUIDES[0].key;
   const guide = view.tab !== "diag" ? BTS_GUIDES.find(g => g.key === view.tab) : null;
   const tabBtn = (key, label) => `<button type="button" class="btn small ${view.tab === key ? "" : "secondary"}" data-td-tab="${key}">${label}</button>`;
   const tabBar = `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
-      ${tabBtn("diag", "원장 팀 진단")}
+      ${canViewAllRole() ? tabBtn("diag", "원장 팀 진단") : ""}
       ${BTS_GUIDES.map(g => tabBtn(g.key, g.label + " 체크판")).join("")}
     </div>`;
 
@@ -6653,7 +6655,15 @@ async function tdRefresh(section) {
 }
 
 function renderBtsChecklist(section, guide, data) {
-  const canEdit = canWriteSection(section);
+  // 3직급(원장·교실장·코칭매니저) 7대 업무 체크판은 지점이 스스로 체크합니다.
+  // 팀장·뷰어는 전 지점을 보고/고칠 수 있고, 일반 지점(원장님) 계정은 본인 지점 칸만 고칠 수 있습니다.
+  // (주의: Firestore 쓰기 권한은 이 폴더 전체 단위로만 열리므로, 다른 지점 칸을 잠그는 것은
+  //  이 화면의 UI 단에서만 막는 것이며 — 기존 "팀장 코멘트" 기능과 같은 방식입니다.)
+  const isLeader = state.profile.role === "leader";
+  const isViewer = state.profile.role === "viewer";
+  const myBranchId = state.profile.branchId;
+  const canEditBranch = (bid) => isLeader || (!isViewer && bid === myBranchId);
+  const anyEditable = isLeader || !isViewer;
   const branches = tdBranches();
   const bd = data.branches || {};
   const gkey = guide.key;
@@ -6686,7 +6696,7 @@ function renderBtsChecklist(section, guide, data) {
       html += `<tr><th style="${rowHead}"><span style="color:var(--text-muted);font-weight:700;margin-right:4px;">${idx + 1}.</span>${escapeHtml(p)}</th>`;
       branches.forEach(b => {
         const v = btsOf(b.id)[itemId] || 0; if (v) vals.push(v);
-        html += `<td style="${cell}${btsLevelStyle(v)}">${tdScoreSelect(`data-bts-score="${b.id}" data-item="${itemId}" aria-label="${escapeHtml(b.name)} ${escapeHtml(p)}"`, v, !canEdit)}</td>`;
+        html += `<td style="${cell}${btsLevelStyle(v)}">${tdScoreSelect(`data-bts-score="${b.id}" data-item="${itemId}" aria-label="${escapeHtml(b.name)} ${escapeHtml(p)}"`, v, !canEditBranch(b.id))}</td>`;
       });
       html += `<td style="${cell}font-weight:700;color:var(--text-muted);">${tdAvg(vals)}</td></tr>`;
     });
@@ -6698,8 +6708,8 @@ function renderBtsChecklist(section, guide, data) {
 
   const wrap = document.getElementById("tdGridWrap");
   wrap.innerHTML = html;
-  if (!canEdit) return;
-  wrap.querySelectorAll("[data-bts-score]").forEach(sel => {
+  if (!anyEditable) return;
+  wrap.querySelectorAll("[data-bts-score]:not([disabled])").forEach(sel => {
     sel.onchange = () => tdSave(section, { branches: { [sel.dataset.btsScore]: { bts: { [gkey]: { [sel.dataset.item]: Number(sel.value) || null } } } } });
   });
 }
@@ -6711,7 +6721,9 @@ function tdScoreSelect(attrs, v, disabled) {
 }
 
 function tdRenderGrid(section, data) {
-  const canEdit = canWriteSection(section);
+  // "원장 팀 진단" 메인 표(건강도·성장단계·원장숙련도 등)는 BTS 체크판을 지점에 열어주더라도
+  // 항상 팀장만 고칠 수 있게 고정합니다. (이 탭은 애초에 팀장·뷰어에게만 보이지만, 이중 안전장치)
+  const canEdit = state.profile.role === "leader";
   const branches = tdBranches();
   const leaders = tdLeaders();
   const bd = data.branches || {};
