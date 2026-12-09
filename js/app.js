@@ -6656,23 +6656,27 @@ async function tdRefresh(section) {
 
 function renderBtsChecklist(section, guide, data) {
   // 3직급(원장·교실장·코칭매니저) 7대 업무 체크판은 지점이 스스로 체크합니다.
-  // 팀장·뷰어는 전 지점을 보고/고칠 수 있고, 일반 지점(원장님) 계정은 본인 지점 칸만 고칠 수 있습니다.
-  // (주의: Firestore 쓰기 권한은 이 폴더 전체 단위로만 열리므로, 다른 지점 칸을 잠그는 것은
+  // 팀장·뷰어는 전 지점을 보고/고칠 수 있고, 일반 지점(원장님) 계정은 본인 지점 칸만 "보이고" 고칠 수 있습니다
+  // (다른 지점 칸은 화면에서 아예 빠집니다).
+  // (주의: Firestore 읽기·쓰기 권한은 이 폴더 전체 단위로만 열리므로, 다른 지점 칸을 숨기는 것은
   //  이 화면의 UI 단에서만 막는 것이며 — 기존 "팀장 코멘트" 기능과 같은 방식입니다.)
   const isLeader = state.profile.role === "leader";
   const isViewer = state.profile.role === "viewer";
   const myBranchId = state.profile.branchId;
   const canEditBranch = (bid) => isLeader || (!isViewer && bid === myBranchId);
   const anyEditable = isLeader || !isViewer;
-  const branches = tdBranches();
+  const allBranches = tdBranches();
+  // 일반 지점(원장님) 계정은 다른 지점 점수를 아예 볼 수 없게, 본인 지점 칸만 화면에 내보냅니다.
+  const branches = canViewAllRole() ? allBranches : allBranches.filter(b => b.id === myBranchId);
+  const showAvgCol = branches.length > 1;
   const bd = data.branches || {};
   const gkey = guide.key;
   const cell = "border-bottom:1px solid var(--border);border-right:1px solid var(--border);padding:0;text-align:center;vertical-align:middle;background:#fff;";
   const rowHead = "position:sticky;left:0;z-index:1;background:#fff;text-align:left;padding:8px 12px;min-width:240px;font-weight:600;color:var(--text-main);font-size:12.5px;text-transform:none;letter-spacing:0;border-bottom:1px solid var(--border);border-right:2px solid var(--border);";
-  const sectionRow = (label) => `<tr><th colspan="${branches.length + 2}" style="background:#F2F6EE;text-align:left;padding:7px 12px;font-size:12px;font-weight:800;color:var(--text-muted);text-transform:none;letter-spacing:.02em;border-bottom:1px solid var(--border);">${label}</th></tr>`;
+  const sectionRow = (label) => `<tr><th colspan="${branches.length + (showAvgCol ? 2 : 1)}" style="background:#F2F6EE;text-align:left;padding:7px 12px;font-size:12px;font-weight:800;color:var(--text-muted);text-transform:none;letter-spacing:.02em;border-bottom:1px solid var(--border);">${label}</th></tr>`;
   const btsOf = (bid) => ((bd[bid] || {}).bts || {})[gkey] || {};
 
-  // 이번 회차 지점별 평균 점수 요약
+  // 이번 회차 지점별 평균 점수 요약 (원장님 계정에는 본인 지점 칸만)
   document.getElementById("tdDist").innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
     <b style="font-size:13px;margin-right:4px;">이번 회차 ${escapeHtml(guide.label)} 평균 점수(1~5)</b>
     ${branches.map(b => {
@@ -6685,7 +6689,7 @@ function renderBtsChecklist(section, guide, data) {
     <thead><tr>
       <th style="${rowHead}position:sticky;top:0;z-index:9;color:var(--text-muted);font-size:12px;">체크 항목 (3대 원칙)</th>
       ${branches.map(b => `<th style="${cell}position:sticky;top:0;z-index:7;min-width:76px;color:var(--text-main);font-size:13px;padding:8px 4px;text-transform:none;">${escapeHtml(b.name)}</th>`).join("")}
-      <th style="${cell}position:sticky;top:0;z-index:7;min-width:60px;color:var(--text-main);font-size:12px;text-transform:none;">평균</th>
+      ${showAvgCol ? `<th style="${cell}position:sticky;top:0;z-index:7;min-width:60px;color:var(--text-main);font-size:12px;text-transform:none;">평균</th>` : ""}
     </tr></thead><tbody>`;
 
   guide.tasks.forEach(t => {
@@ -6698,12 +6702,13 @@ function renderBtsChecklist(section, guide, data) {
         const v = btsOf(b.id)[itemId] || 0; if (v) vals.push(v);
         html += `<td style="${cell}${btsLevelStyle(v)}">${tdScoreSelect(`data-bts-score="${b.id}" data-item="${itemId}" aria-label="${escapeHtml(b.name)} ${escapeHtml(p)}"`, v, !canEditBranch(b.id))}</td>`;
       });
-      html += `<td style="${cell}font-weight:700;color:var(--text-muted);">${tdAvg(vals)}</td></tr>`;
+      if (showAvgCol) html += `<td style="${cell}font-weight:700;color:var(--text-muted);">${tdAvg(vals)}</td>`;
+      html += `</tr>`;
     });
   });
   html += `<tr><th style="${rowHead}border-top:2px solid var(--border);">전체 평균</th>${branches.map(b => {
     return `<td style="${cell}border-top:2px solid var(--border);font-weight:800;padding:8px 4px;">${tdAvg(Object.values(btsOf(b.id)))}</td>`;
-  }).join("")}<td style="${cell}border-top:2px solid var(--border);"></td></tr>`;
+  }).join("")}${showAvgCol ? `<td style="${cell}border-top:2px solid var(--border);"></td>` : ""}</tr>`;
   html += `</tbody></table>`;
 
   const wrap = document.getElementById("tdGridWrap");
