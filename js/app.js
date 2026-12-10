@@ -2760,9 +2760,12 @@ async function renderTaskTracking(section) {
         ${!isArchive && canWriteSection(section) ? `<button class="btn small" id="addTaskBtn">+ 새 업무 등록</button>` : ""}
       </div>
     </div>
+    <div id="directorTopicsWrap" style="margin-bottom:16px;"></div>
     <div id="taskStatsWrap" style="margin-bottom:16px;"></div>
     <div class="card" style="overflow:auto;"><div id="taskGridWrap">불러오는 중...</div></div>
     <div id="myTaskWrap"></div>`;
+
+  renderDirectorMeetingTopicsInto(document.getElementById("directorTopicsWrap"));
 
   document.getElementById("taskArchiveToggleBtn").onclick = () => {
     taskArchiveView[section.key] = !isArchive;
