@@ -63,6 +63,10 @@ const SECTIONS = [
       { key:"images", label:"첨부파일 (이미지·PDF·PPT)", type:"imageUpload" }
     ], columns:["date","branchName","memberName"] },
 
+  { key:"yearTip", label:"연간 운영 · 월별 원장 TIP", group:"일정·미팅", color:"green",
+    desc:"연간 운영 일정(휴무일·시험기간·행사)과 달마다 챙겨야 할 일을 한 화면에서 봅니다. (원장님도 열람 가능, 수정은 팀장만)",
+    isYearTip:true },
+
   { key:"performance", label:"지점 성과 지표", group:"성과·전략", color:"blue",
     desc:"고객지표 · 경영지표 등 평가지표를 그대로 보여줍니다.",
     isEvalSheet:true },
@@ -1155,6 +1159,7 @@ async function renderSection(key) {
       branches: taskTrackingBranches() });
     return;
   }
+  if (section.isYearTip) { renderYearTip(section); return; }
   if (section.isMeetingGrid) { renderMeetingGrid(section); return; }
   if (section.isMemberLog) { renderMemberMeetingLog(section); return; }
   if (section.cardView) { renderFolderGrid(section); return; }
@@ -1734,6 +1739,187 @@ function openDirectorMeetingTopicsModal(topics, onSave) {
     })).filter(t => t.week || t.topic);
     root.innerHTML = "";
     await onSave(newTopics);
+  });
+}
+
+/* ===================== 연간 운영 · 월별 원장 TIP =====================
+   구글시트 "2027 월별 원장 TIP"(달마다 "이렇게 해" / "안 하면 이런 일이 벌어져")에,
+   "연간지점운영일정_2027"(학기·방학·주말 운영시간, 휴무일, 행사일)의 날짜별 메모를
+   해당 월에 합쳐서 하나의 화면으로 보여줍니다.
+   Firestore(siteLinks/yearTip)에 저장되고, 아직 저장된 적이 없으면 아래 기본값을 보여줍니다.
+   팀장만 "전체 수정"으로 고칠 수 있고, 원장님(팀원)·뷰어는 읽기만 할 수 있습니다.
+   주의: "연간지점운영일정_2027" 원본은 2027년 3월~2028년 2월(학사년도) 기준이라, 1월·2월 칸에는
+   아직 해당 학사년도 자료가 없어서 "이번달 일정" 줄을 비워뒀습니다. (연간지점운영일정_2026 파일을
+   주시면 1월·2월도 채울 수 있어요)
+*/
+const YEAR_TIP_DEFAULT = {
+  year: "2027",
+  intro: [
+    { title: "수시 접수", body: "9/20~23이 접수 기간이야. 2학기 중간고사(9말 10초) 직전이고 추석 휴무(9/14~16) 바로 다음 주니까 미리 준비해!" },
+    { title: "하반기 모평", body: "9월 모평이 8월 말로 당겨져. 수시 접수 전에 나오는 성적표로 수능 최저 충족 가능성을 확인하고 지원시켜!" },
+    { title: "대입 개편", body: "새 고3이 개편 대입의 첫 세대야(통합형 수능, 내신 5등급제). 작년 합격선을 그대로 쓰지 마!" }
+  ],
+  principles: "기본 운영시간은 학기 중 평일 13:00~22:00, 방학 중 평일 08:00~22:00(사이), 토요일(주말) 11:00~19:00이고, 일요일은 기본 휴무예요. 단 중간·기말고사 대비 기간엔 일요일도 1학기 때는 각각 4주, 2학기 때는 최대 6주까지 추가로 열어요(5주 연속 오픈은 안 돼요). 달력에 '(5주)'라고 적힌 달은 그 달에 5주차가 있다는 표시예요.",
+  months: [
+    { month: "1월", schedule: "",
+      doThis: "1. 단기등록은 계속 받지 마! 쫄리지 마!\n2. 방학 등록 상담 때 3월 이후 계획까지 함께 제시해.\n3. 상반기 임팩트 학생 / 셀프리더 타겟팅 해서 방학동안 특별함을 선사해",
+      elseText: "1. 방학만 하고 빠져나가서 3월에 학생 수가 뚝 떨어져. 매니저는 성과도 못 보고 지쳐.\n2. 학부모가 방학 특강쯤으로 생각해서 개학하자마자 그만둬.\n3. 나중에 변화된 아이들 못 만들고 아무 생각없이 VLT 검사 후 운만 바라게 돼" },
+    { month: "2월", schedule: "",
+      doThis: "1. 특성화고·재수생 개별지도 홍보를 기획해(1~2주차).\n2. 홍보 전에 바뀐 특성화고 특별전형 동일계열 기준을 꼭 확인해!\n3. 예체능 학생 일정을 꼼꼼히 확인하고, 예체능 학원보다 먼저 학습의 중요성을 강조해!\n4. 고3 입시 방향을 정해서 학부모님과 면담해.\n5. 연간총회의 대표 키노트의 핵심 내용을 정리하고 어떻게 반영할지 구체적인 실행 계획을 세워!!",
+      elseText: "1. 3월에 기획하면 이미 다른 곳에 등록한 뒤야.\n2. 지원할 수 없는 전형을 안내하게 돼. 신뢰를 한 번에 잃어.\n3. 예체능 학원이 시간표를 먼저 차지해서 남는 시간에만 오게 돼. 결국 성적도 출석도 무너져.\n4. 학생, 학부모, 매니저가 서로 다른 목표로 달려. 9월 원서 쓸 때 갈등이 터져.\n5. 내년 총회 시상식에서 박수만 치다가 나올 수 있어." },
+    { month: "3월", schedule: "3/1(월) 삼일절 휴무예요.",
+      doThis: "1. 고1 첫 모의고사를 타깃으로 홍보해(복회 포함).\n2. 고1 학부모(엄마/아빠)와 학생을 함께 상담해.\n3. 첫 모의고사 상담은 성적보다 공부 습관으로 해.\n4. 상반기 인사평가 객관적 평가 중간 점검을 해",
+      elseText: "1. 고1 학부모가 가장 불안해서 움직일 때를 놓쳐. 다음 기회는 중간고사 이후야.\n2. 집에서 말이 엇갈려. 상담에 안 온 쪽이 그만두자고 해도 막을 근거가 없어.\n3. 주로 중학교 범위라 잘 본 학생은 방심해. 중간고사에서 떨어지면 우리 탓이 돼.\n4. 나중에 자기 인사평가 안 챙겨줬다고 투덜거릴 수 있어" },
+    { month: "4월", schedule: "4/3 승진자 디너(17~20시) · 1학기 중간고사는 4월말~5월초예요.",
+      doThis: "1. 위기 학부모는 시험 전에 내방시켜!\n2. 여름방학 프로그램을 기획해(4월 말).\n3. 다함께 독서토론으로 책을 통한 성장을 도모해.",
+      elseText: "1. 시험 후에 만나면 해명 자리가 돼. 성적이 떨어졌으면 이미 그만둘 마음으로 와.\n2. 5월 초 홍보가 밀려. 그사이 학부모는 다른 학원 여름 특강을 예약해.\n3. 매니저가 하던 방식만 반복해. 상담의 깊이가 제자리야." },
+    { month: "5월", schedule: "5/3 근로자의 날·5/5 어린이날·5/13 석가탄신일은 대체공휴일로 정상오픈(1/2 근무)이에요 · 1학기 중간고사 마무리 시기예요.",
+      doThis: "1. 고1 학부모는 시험 끝나면 무조건 내방시켜!\n2. 5등급제에서 등급이 갖는 의미부터 설명해.\n3. 여름방학 프로그램을 홍보해(5월 초).",
+      elseText: "1. 첫 내신 충격을 집에서 혼자 해석하다가 그만둔다는 통보부터 해.\n2. 예전 9등급제로 생각해서 좋은 성적으로 착각하거나 괜히 절망해. 기말 목표도 잘못 잡아.\n3. 기말 준비에 묻혀서 홍보 시기를 놓쳐. 7월에 급하게 모집하게 돼." },
+    { month: "6월", schedule: "6/4 상상상생데이 · 1학기 기말고사는 6월말~7월초예요.",
+      doThis: "1. 6월 모평을 기준으로 수시·정시 방향을 잡아.\n2. 기말 전에 여름방학 등록 의사를 확인해.",
+      elseText: "1. 수시도 정시도 어중간하게 준비하다가 여름방학을 날려.\n2. 기말 끝나고 물어보면 이미 다른 계획이 서 있어. 7월 이탈을 미리 못 막아." },
+    { month: "7월", schedule: "7/5~7/18 프리썸머기간 · 7/19 제헌절 대체공휴일 정상오픈(1/2근무) · 7/20부터 썸머스쿨(4주, ~8/14) 시작이에요.",
+      doThis: "1. 단기등록은 받지 마!\n2. 시험 전·중·후로 학부모와 긴밀히 소통해. 우선순위와 소통 역할을 분명히 해!\n3. 수시 1차 상담에서 지원 후보군을 넓게 잡되 무조건 최저가 있는 곳 2개를 선정해\n4. 하반기 임팩트 학생 / 셀프리더 타겟팅 해서 방학동안 특별함을 선사해",
+      elseText: "1. 8월 말에 한꺼번에 빠져나가서 2학기를 빈자리로 시작해.\n2. 서로 연락한 줄 알고 아무도 안 해. 위기 학부모를 그만둔다는 통보 때 알게 돼.\n3. 방학 이후 공부 이유를 못찾고 방황하다가 수시 / 정시 다 망해\n4. 우리 일에 대한 보람 없이 성적에 매몰되는 팀원을 만들게 돼" },
+    { month: "8월", schedule: "8/7 가치토크 · 8/16 광복절 대체공휴일 정상오픈(1/2근무) · 썸머스쿨은 8/14에 끝나요.",
+      doThis: "1. 수능 D-100(8/10)을 챙겨!\n2. 8월 말 모평에 대비시켜.\n3. 수시 학생부는 8/31 기준으로 마감돼. 그 전에 점검해!",
+      elseText: "1. 고3이 가장 지치는 때를 그냥 지나쳐. 마지막 100일의 긴장감을 못 만들어.\n2. 예전처럼 9월인 줄 알고 있다가 준비 없이 시험을 봐. 수능 최저 판단도 흔들려.\n3. 마감 뒤에는 빠진 내용을 발견해도 수시에 반영하기 어려워." },
+    { month: "9월", schedule: "9/11 승진자 디너 · 9/14~16 추석 휴무 · 2학기 중간고사는 9월말~10월초예요.",
+      doThis: "1. 수시 원서는 꼼꼼히 2중 3중으로 체크해! 매니저가 모든 것을 책임지지 말고 학생·학부모와 책임을 나눠.\n2. 최종 지원 대학은 학부모 확인을 받아서 기록으로 남겨!\n3. 고3 원서와 고1·2 시험 대비 담당을 미리 나눠.\n4. 수시 시즌에 맞춰 고3 면접 진학입시센터와 연계해.\n5. 하반기 인사평가 객관적 지표 중간 점검 해.",
+      elseText: "1. 전형이나 학과를 잘못 넣으면 되돌리기 어려워. 그 책임을 매니저 혼자 떠안아.\n2. 불합격하면 \"거기 쓰라고 했잖아요\"가 돼. 남은 기록이 없으면 설명할 수가 없어.\n3. 모두 원서에 매달리다가 고1·2 중간고사를 놓쳐. 10월에 고1·2가 빠져나가.\n4. 면접 준비하하다가 다른 학생들 신경 못쓰고 2학기 중간고사 망친다.\n5. 연간 총회가 재미없어져." },
+    { month: "10월", schedule: "10/4 개천절 대체공휴일 정상오픈(1/2근무) · 10/9 한글날 정상오픈(주말근무) · 10/11 한글날 대체공휴일 정상오픈(1/2근무).",
+      doThis: "1. 예비고1 위기 학부모는 이달에 내방시켜!\n2. 고교설명회 자료 서칭해.\n3. 겨울방학 프로그램을 준비해.",
+      elseText: "1. 11월이면 고등 학원을 이미 정한 뒤야. 중3 졸업과 함께 빠져나가.\n2. 학부모가 고교 정보를 다른 데서 듣고 와서 우리한테 물어봐. 학습 전문가로 안 보여.\n3. 11~12월에 급하게 만들게 돼. 방학 등록을 단기로 받고 싶은 유혹에 흔들려." },
+    { month: "11월", schedule: "11/4 원장 워크샵이 있어요.",
+      doThis: "1. 수능일 11/18(목)을 챙겨.\n2. 수능 후 고3 관리와 예비고1 전환 상담 일정을 미리 나눠!\n3. 고교설명회 자료 계속 서칭해.\n4. 지점 연간 성과 준비를 지금부터 시작해! 더 좋은 아이디어를 짜봐.",
+      elseText: "1. 응원과 컨디션 관리를 놓쳐. 학생과 학부모는 그 서운함을 오래 기억해.\n2. 두 상담이 겹쳐서 하나는 펑크 나. 고3 마무리도 예비고1 등록도 다 놓쳐.\n3. 고교 선택 상담을 해 줄 마지막 시기를 놓쳐.\n4. 12월에 몰아서 만들다가 작년 내용을 복사하게 돼. 매니저 마음도 안 움직여." },
+    { month: "12월", schedule: "12/17 성찰스타데이 · 12/27 성탄절 대체공휴일 휴무 · 12/28부터 윈터스쿨(9주, ~익년 2/25) 시작이에요.",
+      doThis: "1. 방학은 무조건 프미로 받아! 단기등록은 안 돼! 흔들리지 마!\n2. 재수·반수 개별지도 PG를 만들어서 팀장 컨펌 받아.\n3. 수능 성적 통지일 12/10을 챙겨.\n4. 정시 컨설팅은 진학입시센터로 무조건 넘겨.\n5. 다음 해 연간일정을 공유하고, 지점 디자인을 진행해.",
+      elseText: "1. 한 명 예외를 두면 너도나도 단기로 해 달라고 해. 3월에 또 학생 수가 무너져.\n2. 문의가 와도 보여 줄 게 없어. 재수생은 재수학원으로 가 버려.\n3. 정시 상담이 늦어져. 학부모가 불안해서 다른 컨설팅을 찾아가.\n4. 정시 컨설팅을 매니저가 하면 다른 아이들 겨울방학 준비하다 번-아웃 돼.\n5. 매니저가 1년 흐름을 모른 채 새해를 시작해. 매달 닥쳐서 일하게 돼." }
+  ],
+  footnote: "입시 날짜는 2028학년도 대입 일정(교육부·대교협 발표) 기준이야. 확정 일정은 대학별 모집요강에서 다시 확인해!"
+};
+async function loadYearTip() {
+  try {
+    const snap = await getDoc(doc(db, "siteLinks", "yearTip"));
+    if (snap.exists() && Array.isArray(snap.data().months) && snap.data().months.length) return snap.data();
+  } catch (err) { /* 무시하고 기본값 사용 */ }
+  return YEAR_TIP_DEFAULT;
+}
+function bulletListHtml(text) {
+  const lines = (text || "").split("\n").map(s => s.trim()).filter(Boolean);
+  if (!lines.length) return "";
+  return `<ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px;">${lines.map(l => `<li style="font-size:12.5px;line-height:1.55;">${escapeHtml(l.replace(/^\d+\.\s*/, ""))}</li>`).join("")}</ul>`;
+}
+async function renderYearTip(section) {
+  const main = document.getElementById("mainContent");
+  const isLeader = state.profile.role === "leader";
+  main.innerHTML = `<div class="page-header">
+      <div>
+        <h1><span class="badge" style="background:${COLOR_HEX[section.color]}"></span>${section.label}</h1>
+        <p>${section.desc}</p>
+      </div>
+      ${isLeader ? `<button type="button" class="btn small secondary" id="editYearTipBtn">✎ 전체 수정</button>` : ""}
+    </div>
+    <div id="yearTipWrap">불러오는 중...</div>`;
+  const data = await loadYearTip();
+  const wrap = document.getElementById("yearTipWrap");
+  wrap.innerHTML = `<div class="card" style="margin-bottom:14px;">
+      <h2 style="margin-top:0;">${escapeHtml(data.year)}년에 먼저 알아둘 변화</h2>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${(data.intro || []).map(it => `<div><span class="pill normal" style="margin-right:8px;">${escapeHtml(it.title)}</span><span style="font-size:13px;line-height:1.6;">${escapeHtml(it.body)}</span></div>`).join("")}
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:14px;">
+      <h3 style="margin-top:0;">운영 기본 원칙</h3>
+      <p style="font-size:12.5px;line-height:1.6;color:var(--text-muted);margin:0;">${escapeHtml(data.principles)}</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      ${(data.months || []).map(m => `<div class="card" style="margin:0;">
+          <h3 style="margin-top:0;">${escapeHtml(m.month)}</h3>
+          ${m.schedule ? `<p style="font-size:12.5px;line-height:1.6;color:var(--blue-deep);font-weight:700;margin:0 0 10px;">📅 ${escapeHtml(m.schedule)}</p>` : ""}
+          <div class="grid-2" style="align-items:start;gap:16px;">
+            <div><div style="font-size:12px;font-weight:800;color:var(--green-deep);margin-bottom:6px;">이렇게 해</div>${bulletListHtml(m.doThis)}</div>
+            <div><div style="font-size:12px;font-weight:800;color:var(--danger);margin-bottom:6px;">안 하면 이런 일이 벌어져</div>${bulletListHtml(m.elseText)}</div>
+          </div>
+        </div>`).join("")}
+    </div>
+    ${data.footnote ? `<p style="font-size:11.5px;color:var(--text-muted);margin-top:14px;">${escapeHtml(data.footnote)}</p>` : ""}`;
+  if (isLeader) {
+    document.getElementById("editYearTipBtn").onclick = () => {
+      openYearTipModal(data, async (newData) => {
+        await setDoc(doc(db, "siteLinks", "yearTip"), { ...newData, updatedAt: new Date().toISOString(), updatedBy: state.profile.name });
+        renderYearTip(section);
+      });
+    };
+  }
+}
+function openYearTipModal(data, onSave) {
+  const root = document.getElementById("modalRoot");
+  const introRowHtml = (it, i) => `<div class="field" data-intro-row="${i}" style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;">
+    <input type="text" class="introTitleInput" placeholder="예: 수시 접수" value="${escapeHtml(it.title || "")}">
+    <textarea class="introBodyInput" rows="2" style="margin-top:6px;" placeholder="내용">${escapeHtml(it.body || "")}</textarea>
+  </div>`;
+  const monthRowHtml = (m) => `<details style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;" data-month-row="${escapeHtml(m.month)}">
+    <summary style="cursor:pointer;font-weight:800;">${escapeHtml(m.month)}</summary>
+    <div style="margin-top:8px;">
+      <label style="margin-bottom:4px;">이번달 일정(운영 캘린더 메모)</label>
+      <textarea class="monthScheduleInput" rows="2">${escapeHtml(m.schedule || "")}</textarea>
+      <label style="margin:8px 0 4px;">이렇게 해 (줄마다 하나씩)</label>
+      <textarea class="monthDoInput" rows="4">${escapeHtml(m.doThis || "")}</textarea>
+      <label style="margin:8px 0 4px;">안 하면 이런 일이 벌어져 (줄마다 하나씩)</label>
+      <textarea class="monthElseInput" rows="4">${escapeHtml(m.elseText || "")}</textarea>
+    </div>
+  </details>`;
+  root.innerHTML = `<div class="modal-bg" id="modalBg">
+    <div class="modal" style="max-width:640px;max-height:86vh;overflow:auto;">
+      <h3>연간 운영 · 월별 원장 TIP 전체 수정</h3>
+      <form id="yearTipForm">
+        <label>연도</label>
+        <input type="text" id="yearTipYear" value="${escapeHtml(data.year || "")}">
+        <label style="margin-top:10px;display:block;">먼저 알아둘 변화</label>
+        <div id="introRowsWrap">${(data.intro || []).map(introRowHtml).join("")}</div>
+        <button type="button" class="btn small secondary" id="addIntroRowBtn" style="margin-bottom:10px;">+ 줄 추가</button>
+        <label style="display:block;">운영 기본 원칙</label>
+        <textarea id="yearTipPrinciples" rows="3">${escapeHtml(data.principles || "")}</textarea>
+        <label style="margin-top:10px;display:block;">월별 내용</label>
+        <div id="monthRowsWrap">${(data.months || []).map(monthRowHtml).join("")}</div>
+        <label style="display:block;">맨 아래 안내 문구</label>
+        <textarea id="yearTipFootnote" rows="2">${escapeHtml(data.footnote || "")}</textarea>
+        <div class="grid-2" style="margin-top:14px;">
+          <button type="button" class="btn secondary" id="cancelBtn">취소</button>
+          <button type="submit" class="btn">저장</button>
+        </div>
+      </form>
+    </div></div>`;
+  const introWrap = document.getElementById("introRowsWrap");
+  let introCount = (data.intro || []).length;
+  document.getElementById("addIntroRowBtn").onclick = () => {
+    introWrap.insertAdjacentHTML("beforeend", introRowHtml({ title: "", body: "" }, introCount++));
+  };
+  document.getElementById("cancelBtn").onclick = () => { root.innerHTML = ""; };
+  document.getElementById("yearTipForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const newIntro = [...introWrap.querySelectorAll("[data-intro-row]")].map(rowEl => ({
+      title: rowEl.querySelector(".introTitleInput").value.trim(),
+      body: rowEl.querySelector(".introBodyInput").value.trim()
+    })).filter(it => it.title || it.body);
+    const newMonths = [...document.querySelectorAll("[data-month-row]")].map(rowEl => ({
+      month: rowEl.getAttribute("data-month-row"),
+      schedule: rowEl.querySelector(".monthScheduleInput").value.trim(),
+      doThis: rowEl.querySelector(".monthDoInput").value,
+      elseText: rowEl.querySelector(".monthElseInput").value
+    }));
+    const newData = {
+      year: document.getElementById("yearTipYear").value.trim(),
+      intro: newIntro,
+      principles: document.getElementById("yearTipPrinciples").value.trim(),
+      months: newMonths,
+      footnote: document.getElementById("yearTipFootnote").value.trim()
+    };
+    root.innerHTML = "";
+    await onSave(newData);
   });
 }
 
