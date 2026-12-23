@@ -1908,36 +1908,52 @@ async function renderYearTip(section) {
 }
 function openYearTipModal(data, onSave) {
   const root = document.getElementById("modalRoot");
-  const introRowHtml = (it, i) => `<div class="field" data-intro-row="${i}" style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;">
-    <input type="text" class="introTitleInput" placeholder="예: 수시 접수" value="${escapeHtml(it.title || "")}">
-    <textarea class="introBodyInput" rows="2" style="margin-top:6px;" placeholder="내용">${escapeHtml(it.body || "")}</textarea>
+  const introRowHtml = (it, i) => `<div data-intro-row="${i}" style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;">
+    <div class="field" style="margin-bottom:8px;">
+      <input type="text" class="introTitleInput" placeholder="예: 수시 접수" value="${escapeHtml(it.title || "")}">
+    </div>
+    <div class="field" style="margin-bottom:0;">
+      <textarea class="introBodyInput" rows="2" placeholder="내용">${escapeHtml(it.body || "")}</textarea>
+    </div>
   </div>`;
   const monthRowHtml = (m) => `<details style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px;" data-month-row="${escapeHtml(m.month)}">
     <summary style="cursor:pointer;font-weight:800;">${escapeHtml(m.month)}</summary>
-    <div style="margin-top:8px;">
-      <label style="margin-bottom:4px;">이번달 일정(운영 캘린더 메모)</label>
-      <textarea class="monthScheduleInput" rows="2">${escapeHtml(m.schedule || "")}</textarea>
-      <label style="margin:8px 0 4px;">이렇게 해 (줄마다 하나씩)</label>
-      <textarea class="monthDoInput" rows="4">${escapeHtml(m.doThis || "")}</textarea>
-      <label style="margin:8px 0 4px;">안 하면 이런 일이 벌어져 (줄마다 하나씩)</label>
-      <textarea class="monthElseInput" rows="4">${escapeHtml(m.elseText || "")}</textarea>
+    <div style="margin-top:10px;">
+      <div class="field">
+        <label>이번달 일정(운영 캘린더 메모)</label>
+        <textarea class="monthScheduleInput" rows="2">${escapeHtml(m.schedule || "")}</textarea>
+      </div>
+      <div class="field">
+        <label>이렇게 해 (줄마다 하나씩)</label>
+        <textarea class="monthDoInput" rows="6">${escapeHtml(m.doThis || "")}</textarea>
+      </div>
+      <div class="field" style="margin-bottom:0;">
+        <label>안 하면 이런 일이 벌어져 (줄마다 하나씩)</label>
+        <textarea class="monthElseInput" rows="6">${escapeHtml(m.elseText || "")}</textarea>
+      </div>
     </div>
   </details>`;
   root.innerHTML = `<div class="modal-bg" id="modalBg">
-    <div class="modal" style="max-width:640px;max-height:86vh;overflow:auto;">
+    <div class="modal" style="max-width:760px;width:92vw;max-height:86vh;overflow:auto;">
       <h3>연간 운영 · 월별 원장 TIP 전체 수정</h3>
       <form id="yearTipForm">
-        <label>연도</label>
-        <input type="text" id="yearTipYear" value="${escapeHtml(data.year || "")}">
-        <label style="margin-top:10px;display:block;">먼저 알아둘 변화</label>
+        <div class="field">
+          <label>연도</label>
+          <input type="text" id="yearTipYear" value="${escapeHtml(data.year || "")}">
+        </div>
+        <label style="display:block;font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">먼저 알아둘 변화</label>
         <div id="introRowsWrap">${(data.intro || []).map(introRowHtml).join("")}</div>
-        <button type="button" class="btn small secondary" id="addIntroRowBtn" style="margin-bottom:10px;">+ 줄 추가</button>
-        <label style="display:block;">운영 기본 원칙</label>
-        <textarea id="yearTipPrinciples" rows="3">${escapeHtml(data.principles || "")}</textarea>
-        <label style="margin-top:10px;display:block;">월별 내용</label>
+        <button type="button" class="btn small secondary" id="addIntroRowBtn" style="margin-bottom:14px;">+ 줄 추가</button>
+        <div class="field">
+          <label>운영 기본 원칙</label>
+          <textarea id="yearTipPrinciples" rows="4">${escapeHtml(data.principles || "")}</textarea>
+        </div>
+        <label style="display:block;font-size:12px;font-weight:700;color:var(--text-muted);margin-bottom:6px;">월별 내용</label>
         <div id="monthRowsWrap">${(data.months || []).map(monthRowHtml).join("")}</div>
-        <label style="display:block;">맨 아래 안내 문구</label>
-        <textarea id="yearTipFootnote" rows="2">${escapeHtml(data.footnote || "")}</textarea>
+        <div class="field" style="margin-top:14px;">
+          <label>맨 아래 안내 문구</label>
+          <textarea id="yearTipFootnote" rows="2">${escapeHtml(data.footnote || "")}</textarea>
+        </div>
         <div class="grid-2" style="margin-top:14px;">
           <button type="button" class="btn secondary" id="cancelBtn">취소</button>
           <button type="submit" class="btn">저장</button>
